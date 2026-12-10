@@ -94,7 +94,7 @@ components.html(
         .btn.primary { color: white; border-color: #4e61d3; background: #586be0; }
         .btn.primary:hover { background: #495dcf; }
         .side { display: flex; flex-direction: column; gap: 14px; }
-        .lesson-card, .equation-card { padding: 19px; }
+        .lesson-card, .equation-card, .goal-card { padding: 19px; }
         .step { display: flex; gap: 12px; align-items: flex-start; margin-top: 15px; }
         .step-num { flex: 0 0 25px; width: 25px; height: 25px; display: grid; place-items: center; border-radius: 50%; background: #eef0ff; color: #5365d5; font-weight: 800; font-size: 12px; }
         .step p { margin: 2px 0 0; color: #536078; font-size: 13px; line-height: 1.55; }
@@ -122,7 +122,10 @@ components.html(
         .progress-info { display: flex; justify-content: space-between; color: #b9c4df; font-size: 11px; margin-bottom: 7px; }
         .progress { height: 7px; border-radius: 10px; background: #ffffff20; overflow: hidden; }
         .progress-bar { height: 100%; width: 0; background: linear-gradient(90deg, #7d8df1, #73d5b5); border-radius: inherit; transition: width .2s; }
-        .activity-complete { margin: 18px 0 0; padding: 14px; border: 1px solid #bde8d7; border-radius: 12px; background: #eaf8f1; color: #24744f; text-align: center; font-weight: 800; }
+        .goal-card { background: #fff9eb; border-color: #f4e8c9; }
+        .goal-card h2 { color: #77551d; }
+        .goal-card p { margin: 8px 0 0; color: #806b46; font-size: 12px; line-height: 1.6; }
+        .solving-steps { margin-top: 12px; color: #66583e; font-size: 15px; font-weight: 700; line-height: 1.9; overflow-wrap: anywhere; }
         @media (max-width: 760px) {
           .app { padding: 14px 12px 24px; }
           .problem-card { align-items: flex-start; flex-direction: column; gap: 7px; padding: 14px 16px; }
@@ -148,7 +151,7 @@ components.html(
         <div class="layout">
           <section class="card board-card">
             <div class="section-head">
-              <div><h2>큰 정사각형 만들기</h2><p class="hint" id="activityHint">필요한 네조각을 골라 판에 끌어놓으세요. 큰 정사각형을 만들어 보세요.</p></div>
+              <div><h2>큰 정사각형 만들기</h2><p class="hint" id="activityHint">필요한 네조각을 골라 판에 끌어놓으세요. 큰 정사각형을 만들어 이차방정식을 풀어봅시다.</p></div>
             </div>
             <div class="board-stage">
               <div class="board" id="board" aria-label="도형을 배치하는 격자">
@@ -194,9 +197,13 @@ components.html(
                 <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
               </div>
             </section>
+            <section class="card goal-card" id="processCard" hidden>
+              <h2>이차방정식 풀이 과정</h2>
+              <div class="solving-steps" id="processHint"></div>
+              <div class="solving-steps" id="solvingSteps" hidden></div>
+            </section>
           </aside>
         </div>
-        <p class="activity-complete" id="activityComplete" hidden>활동 완료</p>
       </main>
       <script>
         (() => {
@@ -207,6 +214,9 @@ components.html(
           const expression = document.getElementById("expression");
           const progressText = document.getElementById("progressText");
           const progressBar = document.getElementById("progressBar");
+          const processCard = document.getElementById("processCard");
+          const processHint = document.getElementById("processHint");
+          const solvingSteps = document.getElementById("solvingSteps");
           const revealBtn = document.getElementById("revealBtn");
           const solutionPanel = document.getElementById("solutionPanel");
           const factorized = document.getElementById("factorized");
@@ -216,7 +226,6 @@ components.html(
           const problemExpression = document.getElementById("problemExpression");
           const problemLabel = document.getElementById("problemLabel");
           const nextProblemBtn = document.getElementById("nextProblemBtn");
-          const activityComplete = document.getElementById("activityComplete");
           const unit = 28;
           const pieces = [];
           const problems = [
@@ -311,6 +320,8 @@ components.html(
             for (const piece of pieces) tray.appendChild(piece.el);
             problemExpression.textContent = `x² + ${2 * a}x = ${problem.rightSide}`;
             problemLabel.textContent = problemIndex === 0 ? "오늘의 문제" : `도전 문제 ${problemIndex} / ${problems.length - 1}`;
+            processHint.textContent = `x² + ${2 * a}x = ${problem.rightSide}`;
+            solvingSteps.innerHTML = "";
             answerChoicesMarkup();
           }
 
@@ -319,6 +330,7 @@ components.html(
             const root = Math.sqrt(a * a + problem.rightSide);
             const firstRoot = -a + root;
             const secondRoot = -a - root;
+            const formatRoot = value => `${value}`;
             const options = [
               { value: "first-only", label: `x = ${firstRoot}만` },
               { value: "opposite-pair", label: `x = -${a} 또는 x = ${a}` },
@@ -338,12 +350,25 @@ components.html(
               input.addEventListener("change", () => {
                 checkAnswerBtn.disabled = false;
                 answerFeedback.textContent = "";
+                solvingSteps.hidden = true;
                 nextProblemBtn.hidden = true;
-                activityComplete.hidden = true;
               });
               label.append(input, document.createTextNode(` ${option.label}`));
               choices.appendChild(label);
             }
+            buildSolvingSteps(root, firstRoot, secondRoot, formatRoot);
+          }
+
+          function buildSolvingSteps(root, firstRoot, secondRoot, formatRoot) {
+            const a = problem.coefficient;
+            const rightSide = problem.rightSide;
+            solvingSteps.innerHTML = [
+              `x² + ${2 * a}x = ${rightSide}`,
+              `x² + ${2 * a}x + ${a * a} = ${rightSide} + ${a * a}`,
+              `(x + ${a})² = ${a * a + rightSide}`,
+              `x + ${a} = ±${root}`,
+              `x = ${formatRoot(firstRoot)} 또는 x = ${formatRoot(secondRoot)}`
+            ].map(step => `<div>${step}</div>`).join("");
           }
 
           function answerChoicesList() {
@@ -357,14 +382,17 @@ components.html(
             const rightSide = problem.rightSide;
             problemExpression.textContent = `x² + ${2 * a}x = ${rightSide}`;
             problemLabel.textContent = problemIndex === 0 ? "오늘의 문제" : "도전 문제";
+            processHint.textContent = `x² + ${2 * a}x = ${rightSide}`;
             factorized.textContent = `(x + ${a})² = ${a * a + rightSide}`;
+            processCard.hidden = true;
             nextProblemBtn.hidden = true;
-            activityComplete.hidden = true;
             areaSumPanel.hidden = false;
             solutionPanel.hidden = true;
             revealBtn.hidden = false;
             revealBtn.disabled = true;
             revealBtn.textContent = "완전제곱식으로 바꾸기";
+            processHint.hidden = false;
+            solvingSteps.hidden = true;
             checkAnswerBtn.disabled = true;
             answerFeedback.textContent = "";
             trayFeedback.textContent = "";
@@ -441,19 +469,21 @@ components.html(
             const complete = x2Placed && rectangleCount === 2 && squarePlaced && !distractorPlaced
               && filled.size === targetSide ** 2
               && isSquareArrangement;
-            if (complete) areaSum = `x² + ${2 * problem.coefficient}x = ${problem.rightSide}`;
+            if (complete) areaSum = `x² + ${2 * problem.coefficient}x + ${problem.coefficient ** 2} = ${problem.rightSide} + ${problem.coefficient ** 2}`;
+            else if (x2Placed && rectangleCount === 2 && !squarePlaced && !distractorPlaced) areaSum += ` = ${problem.rightSide}`;
             expression.innerHTML = areaSum || "아직 도형을 배치하지 않았어요";
             expression.classList.toggle("empty", !areaSum);
 
-            trayFeedback.textContent = distractorPlaced ? "다른 조각을 골라 보세요." : "";
+            trayFeedback.textContent = distractorPlaced ? "방정식을 다시 한번 확인해 주세요." : "";
             revealBtn.disabled = !complete;
             if (!complete) {
               areaSumPanel.hidden = false;
               solutionPanel.hidden = true;
               revealBtn.hidden = false;
               revealBtn.textContent = "완전제곱식으로 바꾸기";
+              processHint.hidden = false;
+              solvingSteps.hidden = true;
               nextProblemBtn.hidden = true;
-              activityComplete.hidden = true;
               answerChoicesList().forEach(choice => { choice.checked = false; });
               checkAnswerBtn.disabled = true;
               answerFeedback.textContent = "";
@@ -543,7 +573,7 @@ components.html(
             }
             drag = null;
             updateEquation();
-            if (rejectedDistractor) trayFeedback.textContent = "다른 조각을 골라 보세요.";
+            if (rejectedDistractor) trayFeedback.textContent = "방정식을 다시 한번 확인해 주세요.";
           }
 
           document.addEventListener("pointerdown", event => {
@@ -558,6 +588,8 @@ components.html(
             areaSumPanel.hidden = true;
             solutionPanel.hidden = false;
             revealBtn.hidden = true;
+            processHint.hidden = true;
+            solvingSteps.hidden = true;
           });
 
           checkAnswerBtn.addEventListener("click", () => {
@@ -565,9 +597,10 @@ components.html(
             if (!selectedAnswer) return;
             const correct = selectedAnswer.value === "both";
             answerFeedback.textContent = correct
-              ? "정답이에요!"
-              : "다시 생각해 보세요.";
-            activityComplete.hidden = !correct || problemIndex !== problems.length - 1;
+              ? `정답이에요! ${solvingSteps.lastElementChild.textContent}`
+              : "다시 생각해 보세요. 제곱근을 풀 때 ± 두 경우를 모두 확인해요.";
+            solvingSteps.hidden = false;
+            processCard.hidden = false;
             nextProblemBtn.hidden = !correct || problemIndex >= problems.length - 1;
           });
 
@@ -578,7 +611,6 @@ components.html(
           });
 
           document.getElementById("resetBtn").addEventListener("click", () => {
-            activityComplete.hidden = true;
             for (const piece of pieces) {
               piece.placed = false;
               piece.el.classList.remove("selected", "dragging");
