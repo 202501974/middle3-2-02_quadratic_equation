@@ -441,7 +441,7 @@ components.html(
             const complete = x2Placed && rectangleCount === 2 && squarePlaced && !distractorPlaced
               && filled.size === targetSide ** 2
               && isSquareArrangement;
-            if (complete) areaSum = "큰 정사각형 완성!";
+            if (complete) areaSum = `x² + ${2 * problem.coefficient}x = ${problem.rightSide}`;
             expression.innerHTML = areaSum || "아직 도형을 배치하지 않았어요";
             expression.classList.toggle("empty", !areaSum);
 
