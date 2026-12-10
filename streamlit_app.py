@@ -94,7 +94,7 @@ components.html(
         .btn.primary { color: white; border-color: #4e61d3; background: #586be0; }
         .btn.primary:hover { background: #495dcf; }
         .side { display: flex; flex-direction: column; gap: 14px; }
-        .lesson-card, .equation-card, .goal-card { padding: 19px; }
+        .lesson-card, .equation-card { padding: 19px; }
         .step { display: flex; gap: 12px; align-items: flex-start; margin-top: 15px; }
         .step-num { flex: 0 0 25px; width: 25px; height: 25px; display: grid; place-items: center; border-radius: 50%; background: #eef0ff; color: #5365d5; font-weight: 800; font-size: 12px; }
         .step p { margin: 2px 0 0; color: #536078; font-size: 13px; line-height: 1.55; }
@@ -108,8 +108,16 @@ components.html(
         .expression .term-unit { color: #8fe1c7; }
         .expression .term-distractor { color: #ffaaaa; }
         .expression.result { min-height: 28px; font-size: 17px; color: #d7ddff; }
+        .factorized-equation { min-height: 38px; font-size: 27px !important; color: #fff !important; }
         .formula-divider { height: 1px; margin: 13px 0; background: #ffffff20; }
-        #areaSumPanel[hidden] { display: none !important; }
+        #areaSumPanel[hidden], .solution-panel[hidden] { display: none !important; }
+        .quiz { margin: 12px 0 0; padding: 12px 0 0; border: 0; border-top: 1px solid #ffffff20; }
+        .quiz legend { padding: 0; color: #dce3ff; font-size: 13px; font-weight: 700; }
+        .choices { display: grid; gap: 7px; margin-top: 10px; }
+        .choice { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid #ffffff24; border-radius: 9px; color: #e4e9f8; font-size: 13px; cursor: pointer; }
+        .choice:has(input:checked) { border-color: #9eabff; background: #ffffff12; }
+        .choice input { accent-color: #9eabff; }
+        .answer-feedback { min-height: 20px; margin: 8px 0 0; color: #a7e6cb; font-size: 12px; font-weight: 700; }
         .progress-wrap { margin-top: 15px; }
         .progress-info { display: flex; justify-content: space-between; color: #b9c4df; font-size: 11px; margin-bottom: 7px; }
         .progress { height: 7px; border-radius: 10px; background: #ffffff20; overflow: hidden; }
@@ -171,6 +179,16 @@ components.html(
                 <div class="expression empty" id="expression" aria-live="polite">아직 배치한 도형이 없어요</div>
                 <div class="formula-divider"></div>
               </div>
+              <button class="btn primary" id="revealBtn" type="button" disabled>완전제곱식으로 바꾸기</button>
+              <div class="solution-panel" id="solutionPanel" hidden>
+                <div class="expression result factorized-equation" id="factorized">(x + 5)² = 49</div>
+                <fieldset class="quiz">
+                  <legend>원래 방정식의 해를 모두 고른 것은?</legend>
+                  <div class="choices" id="choices"></div>
+                </fieldset>
+                <button class="btn" id="checkAnswerBtn" type="button" disabled>정답 확인</button>
+                <p class="answer-feedback" id="answerFeedback" aria-live="polite"></p>
+              </div>
               <div class="progress-wrap">
                 <div class="progress-info"><span>퍼즐 완성도</span><span id="progressText">0 / 4 조각</span></div>
                 <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
@@ -189,6 +207,12 @@ components.html(
           const expression = document.getElementById("expression");
           const progressText = document.getElementById("progressText");
           const progressBar = document.getElementById("progressBar");
+          const revealBtn = document.getElementById("revealBtn");
+          const solutionPanel = document.getElementById("solutionPanel");
+          const factorized = document.getElementById("factorized");
+          const checkAnswerBtn = document.getElementById("checkAnswerBtn");
+          const answerFeedback = document.getElementById("answerFeedback");
+          const choices = document.getElementById("choices");
           const problemExpression = document.getElementById("problemExpression");
           const problemLabel = document.getElementById("problemLabel");
           const nextProblemBtn = document.getElementById("nextProblemBtn");
@@ -287,6 +311,43 @@ components.html(
             for (const piece of pieces) tray.appendChild(piece.el);
             problemExpression.textContent = `x² + ${2 * a}x = ${problem.rightSide}`;
             problemLabel.textContent = problemIndex === 0 ? "오늘의 문제" : `도전 문제 ${problemIndex} / ${problems.length - 1}`;
+            answerChoicesMarkup();
+          }
+
+          function answerChoicesMarkup() {
+            const a = problem.coefficient;
+            const root = Math.sqrt(a * a + problem.rightSide);
+            const firstRoot = -a + root;
+            const secondRoot = -a - root;
+            const options = [
+              { value: "first-only", label: `x = ${firstRoot}만` },
+              { value: "opposite-pair", label: `x = -${a} 또는 x = ${a}` },
+              { value: "both", label: `x = ${firstRoot} 또는 x = ${secondRoot}` },
+              { value: "root-pair", label: `x = ${-a - root - 1} 또는 x = ${-a + root + 1}` },
+              { value: "second-only", label: `x = ${secondRoot}만` }
+            ];
+            shuffle(options);
+            choices.replaceChildren();
+            for (const option of options) {
+              const label = document.createElement("label");
+              label.className = "choice";
+              const input = document.createElement("input");
+              input.type = "radio";
+              input.name = "answer";
+              input.value = option.value;
+              input.addEventListener("change", () => {
+                checkAnswerBtn.disabled = false;
+                answerFeedback.textContent = "";
+                nextProblemBtn.hidden = true;
+                activityComplete.hidden = true;
+              });
+              label.append(input, document.createTextNode(` ${option.label}`));
+              choices.appendChild(label);
+            }
+          }
+
+          function answerChoicesList() {
+            return [...choices.querySelectorAll('input[name="answer"]')];
           }
 
           function setupProblem() {
@@ -296,9 +357,16 @@ components.html(
             const rightSide = problem.rightSide;
             problemExpression.textContent = `x² + ${2 * a}x = ${rightSide}`;
             problemLabel.textContent = problemIndex === 0 ? "오늘의 문제" : "도전 문제";
+            factorized.textContent = `(x + ${a})² = ${a * a + rightSide}`;
             nextProblemBtn.hidden = true;
             activityComplete.hidden = true;
             areaSumPanel.hidden = false;
+            solutionPanel.hidden = true;
+            revealBtn.hidden = false;
+            revealBtn.disabled = true;
+            revealBtn.textContent = "완전제곱식으로 바꾸기";
+            checkAnswerBtn.disabled = true;
+            answerFeedback.textContent = "";
             trayFeedback.textContent = "";
             buildPieces();
             updateEquation();
@@ -378,13 +446,17 @@ components.html(
             expression.classList.toggle("empty", !areaSum);
 
             trayFeedback.textContent = distractorPlaced ? "다른 조각을 골라 보세요." : "";
+            revealBtn.disabled = !complete;
             if (!complete) {
               areaSumPanel.hidden = false;
+              solutionPanel.hidden = true;
+              revealBtn.hidden = false;
+              revealBtn.textContent = "완전제곱식으로 바꾸기";
               nextProblemBtn.hidden = true;
               activityComplete.hidden = true;
-            } else {
-              nextProblemBtn.hidden = problemIndex >= problems.length - 1;
-              activityComplete.hidden = false;
+              answerChoicesList().forEach(choice => { choice.checked = false; });
+              checkAnswerBtn.disabled = true;
+              answerFeedback.textContent = "";
             }
           }
 
@@ -481,6 +553,23 @@ components.html(
           document.addEventListener("pointermove", moveDrag);
           document.addEventListener("pointerup", endDrag);
           document.addEventListener("pointercancel", endDrag);
+
+          revealBtn.addEventListener("click", () => {
+            areaSumPanel.hidden = true;
+            solutionPanel.hidden = false;
+            revealBtn.hidden = true;
+          });
+
+          checkAnswerBtn.addEventListener("click", () => {
+            const selectedAnswer = answerChoicesList().find(choice => choice.checked);
+            if (!selectedAnswer) return;
+            const correct = selectedAnswer.value === "both";
+            answerFeedback.textContent = correct
+              ? "정답이에요!"
+              : "다시 생각해 보세요.";
+            activityComplete.hidden = !correct || problemIndex !== problems.length - 1;
+            nextProblemBtn.hidden = !correct || problemIndex >= problems.length - 1;
+          });
 
           nextProblemBtn.addEventListener("click", () => {
             if (problemIndex >= problems.length - 1) return;
