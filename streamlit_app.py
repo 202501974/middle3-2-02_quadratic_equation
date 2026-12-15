@@ -93,6 +93,7 @@ components.html(
         .btn:disabled { opacity: .45; cursor: not-allowed; }
         .btn.primary { color: white; border-color: #4e61d3; background: #586be0; }
         .btn.primary:hover { background: #495dcf; }
+        #checkAnswerBtn { margin-top: 4px; }
         .side { display: flex; flex-direction: column; gap: 14px; }
         .lesson-card, .equation-card { padding: 19px; }
         .step { display: flex; gap: 12px; align-items: flex-start; margin-top: 15px; }
